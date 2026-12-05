@@ -1,3 +1,4 @@
+import { bundleAssets, bundlePath } from "./bundle-preview.js";
 import css from "./style.css";
 import client from "./studio-client.txt";
 import {
@@ -107,6 +108,9 @@ export async function handle(req, env, ctx, fetcher = fetch) {
     );
   }
   if (method !== "GET" && method !== "HEAD") fail("Method unavailable.", 405);
+  if (path === bundlePath) return redirect(bundlePath + "/");
+  const bundleAsset = bundleAssets.get(path);
+  if (bundleAsset) return response(...bundleAsset);
   if (path === "/style.css") return response(css, "text/css; charset=utf-8");
   if (path === "/studio.js")
     return response(client, "application/javascript; charset=utf-8");

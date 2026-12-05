@@ -150,6 +150,7 @@ export function readerPage(
     <h1>${escapeHtml(feed.name)}</h1>
     ${feed.description ? `<p class="edition-description">${escapeHtml(feed.description)}</p>` : ""}
     ${feed.byline ? `<p class="edition-byline">Edited by ${escapeHtml(feed.byline)}</p>` : ""}</header>
+    ${feed.slug === "independent-film-desk" && !locked ? '<p><a class="secondary" href="/f/independent-film-desk/bundle/">Try the reader bundle preview</a></p>' : ""}
     ${sponsorBlock(feed)}${contents}
   </div>`,
   );

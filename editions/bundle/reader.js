@@ -1,0 +1,644 @@
+import { writers, writerById, curatorPicks } from "./catalog.js";
+import { SLOTS, PRICE, WRITER_SHARE } from "./ledger.js";
+import {
+  freshSession,
+  loadSession,
+  validLineup,
+  settlePeriod,
+  invoiceSplit,
+  DEMO_FEE,
+} from "./session.js";
+
+const key = "media-machine.film-desk.bundle.v1";
+let state = freshSession();
+let privateStorage = false;
+try {
+  state = loadSession(localStorage.getItem(key));
+} catch {
+  privateStorage = true;
+}
+let stage = "choose";
+let editing = false;
+const sharedIds = (
+  new URL(location.href).searchParams.get("picks") || ""
+).split(",");
+const sharedLineup = validLineup(sharedIds) ? sharedIds : null;
+const panel = document.getElementById("panel");
+const notice = document.getElementById("notice");
+const last = () => state.receipts.at(-1);
+const currentView = () =>
+  ["payments", "pilot"].includes(location.hash.slice(1))
+    ? location.hash.slice(1)
+    : "reader";
+const cash = (n) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
+    n / 100,
+  );
+const names = (ids) => ids.map((id) => writerById.get(id).name).join(", ");
+const status = (text) => {
+  notice.textContent = text;
+};
+function persist() {
+  try {
+    localStorage.setItem(key, JSON.stringify(state));
+  } catch {
+    privateStorage = true;
+  }
+}
+function rerender(message, focusId) {
+  persist();
+  render();
+  status(
+    message ||
+      (privateStorage
+        ? "Browser storage is unavailable. Export before closing."
+        : ""),
+  );
+  if (focusId) document.getElementById(focusId)?.focus();
+}
+function heading(title, description) {
+  return (
+    '<div class="section-head"><h2 tabindex="-1" id="view-heading">' +
+    title +
+    '</h2><p class="desc">' +
+    description +
+    "</p></div>"
+  );
+}
+function button(label, action, cls = "outline", attrs = "") {
+  return (
+    '<button type="button" class="' +
+    cls +
+    '" data-action="' +
+    action +
+    '" ' +
+    attrs +
+    ">" +
+    label +
+    "</button>"
+  );
+}
+function totals() {
+  return (
+    '<div class="pair"><span>Monthly price</span><strong class="price">' +
+    cash(PRICE) +
+    "</strong></div>" +
+    '<div class="pair"><span>Three writer shares</span><strong>' +
+    cash(SLOTS * WRITER_SHARE) +
+    "</strong></div>" +
+    '<div class="pair"><span>Desk before fees</span><strong>' +
+    cash(PRICE - SLOTS * WRITER_SHARE) +
+    "</strong></div>"
+  );
+}
+function list(ids) {
+  return (
+    "<ul>" +
+    Array.from(
+      { length: SLOTS },
+      (_, i) =>
+        '<li class="' +
+        (ids[i] ? "" : "inactive") +
+        '">' +
+        (ids[i] ? writerById.get(ids[i]).name : "Open writer slot") +
+        "</li>",
+    ).join("") +
+    "</ul>"
+  );
+}
+function roster() {
+  return writers
+    .map((w) => {
+      const chosen = state.draft.includes(w.id);
+      return (
+        '<article class="card"><div class="row"><div><span class="beat">' +
+        w.beat +
+        "</span><h3>" +
+        w.name +
+        "</h3></div>" +
+        button(
+          chosen ? "Remove" : "Add",
+          "pick",
+          "pick",
+          'id="pick-' +
+            w.id +
+            '" data-id="' +
+            w.id +
+            '" aria-pressed="' +
+            chosen +
+            '" aria-label="' +
+            (chosen ? "Remove " : "Add ") +
+            w.name +
+            '"',
+        ) +
+        '</div><p class="desc">' +
+        w.intro +
+        '</p><details data-sample="' +
+        w.id +
+        '"><summary>Read sample</summary><strong>' +
+        w.title +
+        "</strong><p>" +
+        w.sample +
+        "</p></details></article>"
+      );
+    })
+    .join("");
+}
+function builder() {
+  const renewal = Boolean(last());
+  const complete = validLineup(state.draft);
+  return (
+    '<div class="spread"><section>' +
+    heading(
+      renewal ? "Choose next month’s writers" : "Choose your writers",
+      "Six fictional bylines show how the pilot works. Read a sample, then pick any three.",
+    ) +
+    (sharedLineup
+      ? "<p>" +
+        button(
+          "Use shared lineup: " + names(sharedLineup),
+          "shared",
+          "outline",
+        ) +
+        "</p>"
+      : "") +
+    '<div class="row"><button class="linkbtn" data-action="curator">Use the editor’s three picks</button><a href="#lineup" data-action="jump">' +
+    state.draft.length +
+    '/3 · Review lineup</a></div><div class="roster">' +
+    roster() +
+    "</div></section>" +
+    '<aside class="sheet" id="lineup" tabindex="-1"><span class="cap">Your selection · ' +
+    state.draft.length +
+    " of 3</span><h2>Reading bundle</h2>" +
+    list(state.draft) +
+    totals() +
+    button(
+      renewal ? "Save next lineup" : "Review this bundle",
+      "review",
+      "primary",
+      complete ? "" : "disabled",
+    ) +
+    (complete ? button("Copy lineup link", "share", "linkbtn") : "") +
+    (renewal ? button("Keep previous lineup", "discard", "linkbtn") : "") +
+    '<p class="fine">' +
+    (renewal
+      ? "Changes begin with the next successful renewal."
+      : "This rehearsal uses sample writing and simulated payments.") +
+    "</p></aside></div>"
+  );
+}
+function confirmation() {
+  return (
+    '<div class="spread"><section>' +
+    heading(
+      "Review your bundle",
+      "The proposed subscription includes paid access to all three participating publications for the month, plus one Friday reading list. This preview opens sample issues.",
+    ) +
+    state.draft
+      .map((id) => {
+        const w = writerById.get(id);
+        return (
+          '<article class="card"><span class="beat">' +
+          w.beat +
+          "</span><h3>" +
+          w.name +
+          '</h3><p class="desc">' +
+          w.title +
+          "</p></article>"
+        );
+      })
+      .join("") +
+    '</section><aside class="sheet"><span class="cap">First month · preview</span><h2>What you’d pay</h2>' +
+    totals() +
+    button("Simulate first payment", "start", "primary", 'data-period="1"') +
+    button("Edit my picks", "edit-first", "linkbtn") +
+    '<p class="fine">No card required. You can try a renewal, a failed payment, and a refund in this preview.</p></aside></div>'
+  );
+}
+function digest(r) {
+  if (r.status !== "paid")
+    return '<p class="desc">The sample reading list is closed for this refunded period.</p>';
+  return (
+    '<div class="reading"><span class="cap">Sample Friday issue · Month ' +
+    r.period +
+    "</span><h2>Your Friday reading list</h2>" +
+    r.picks
+      .map((id) => {
+        const w = writerById.get(id);
+        return (
+          '<article><p class="beat">' +
+          w.name +
+          " / " +
+          w.beat +
+          "</p><h3>" +
+          w.title +
+          '</h3><details data-read="' +
+          id +
+          '"><summary>Read desk piece</summary><p>' +
+          w.sample +
+          "</p></details></article>"
+        );
+      })
+      .join("") +
+    "</div>"
+  );
+}
+function member() {
+  const r = last();
+  const end = r.period >= 3;
+  const upcoming = r.period + 1;
+  return (
+    '<div class="spread"><section>' +
+    digest(r) +
+    '<p class="fine">In the paid pilot, each selected publisher grants access to its full participating subscription tier. This demo reuses one sample issue across billing cycles.</p></section>' +
+    '<aside class="sheet"><span class="cap">Month ' +
+    r.period +
+    " · " +
+    (r.status === "paid" ? "Test receipt" : "Refunded") +
+    "</span><h2>" +
+    (end ? "Pilot complete" : "Next renewal") +
+    "</h2>" +
+    (end
+      ? "<p>You reached the third billing cycle. Review the writer statement and record your purchase decision in Pilot notes.</p>"
+      : state.paused
+        ? "<p>Renewal is paused. Your current paid issue remains available.</p>" +
+          button("Resume renewal", "resume", "primary")
+        : "<p>Month " +
+          upcoming +
+          " lineup</p>" +
+          list(state.next) +
+          button("Change next month’s picks", "change", "linkbtn") +
+          (state.failed
+            ? "<p><strong>Test renewal failed.</strong> The writer ledger has no new entry. Retry with the same lineup.</p>"
+            : "") +
+          button(
+            state.failed ? "Retry simulated renewal" : "Simulate renewal · $15",
+            "renew",
+            "primary",
+            'data-period="' + upcoming + '"',
+          ) +
+          '<div class="controls">' +
+          button(
+            "Try failed renewal",
+            "fail",
+            "linkbtn",
+            'data-period="' + upcoming + '"',
+          ) +
+          button("Pause renewal", "pause", "linkbtn") +
+          "</div>") +
+    '<p><a href="#payments">View writer payments</a></p></aside></div>'
+  );
+}
+function payments() {
+  const amounts = new Map(writers.map((w) => [w.id, 0]));
+  let net = 0,
+    fees = 0,
+    collected = 0;
+  for (const r of state.receipts) {
+    const a = invoiceSplit(r);
+    net += a.deskNet;
+    fees += a.fees;
+    collected += a.collected;
+    for (const w of a.writers) amounts.set(w.id, amounts.get(w.id) + w.cents);
+  }
+  const rows = writers
+    .map(
+      (w) =>
+        '<div class="pair"><span>' +
+        w.name +
+        "</span><strong>" +
+        cash(amounts.get(w.id)) +
+        "</strong></div>",
+    )
+    .join("");
+  return (
+    '<div class="spread"><section>' +
+    heading(
+      "Writer payments",
+      "Each successful $15 month allocates $4 to each of the three writers the reader chose. Reading more pieces does not change the split.",
+    ) +
+    '<div class="writerlines">' +
+    rows +
+    '</div><p class="fine">Cumulative simulated amounts due for this reader. Transfers are manual in the proposed pilot.</p>' +
+    '<section class="history"><h3>Monthly receipts</h3>' +
+    (state.receipts.length
+      ? state.receipts
+          .map(
+            (r) =>
+              '<article><span class="cap">Month ' +
+              r.period +
+              " · " +
+              r.status +
+              "</span><p>" +
+              names(r.picks) +
+              "</p><p>" +
+              cash(r.status === "paid" ? WRITER_SHARE : 0) +
+              " per writer · " +
+              cash(invoiceSplit(r).deskNet) +
+              " to the desk after assumed fees.</p>" +
+              (r.status === "paid"
+                ? button(
+                    "Simulate full refund",
+                    "refund",
+                    "linkbtn",
+                    'data-period="' + r.period + '"',
+                  )
+                : "") +
+              "</article>",
+          )
+          .join("")
+      : '<p>Build a bundle and simulate its first payment to generate the first statement.</p><a href="#reader">Open bundle builder</a>') +
+    "</section></section>" +
+    '<aside class="sheet"><span class="cap">Pilot ledger · USD</span><h2>Reconciliation</h2>' +
+    '<div class="pair"><span>Collected after refunds</span><strong>' +
+    cash(collected) +
+    '</strong></div><div class="pair"><span>Writers due</span><strong>' +
+    cash([...amounts.values()].reduce((a, b) => a + b, 0)) +
+    "</strong></div>" +
+    '<div class="pair"><span>Assumed fees</span><strong>' +
+    cash(fees) +
+    '</strong></div><div class="pair"><span>Desk after fees</span><strong>' +
+    cash(net) +
+    "</strong></div>" +
+    '<p class="fine">The demo assumes ' +
+    cash(DEMO_FEE) +
+    " total fees per successful charge, retained after a full refund. Use actual processor fees at settlement. Tax is outside the $15 split.</p>" +
+    (state.receipts.length
+      ? button("Download payment CSV", "csv", "primary")
+      : "") +
+    "</aside></div>"
+  );
+}
+function notes() {
+  return (
+    '<div class="notes">' +
+    heading(
+      "Run the pilot",
+      "Start with five observed reader sessions, then offer a three-month paid test to 50 readers once writers have agreed to the terms.",
+    ) +
+    "<section><h3>Reader test</h3><ol><li>Choose three writers without help. Ask what the $15 buys and who gets paid.</li><li>Read two pieces. Swap one writer for next month, then find out when the change takes effect.</li><li>Check both months in Writer payments. Ask if the reader would actually buy this bundle.</li></ol>" +
+    '<p>Would you buy the lineup you chose for $15 a month?</p><div class="controls">' +
+    [
+      ["yes", "Yes"],
+      ["no", "No"],
+      ["unsure", "Unsure"],
+    ]
+      .map(([v, l]) =>
+        button(
+          l,
+          "intent",
+          "pick",
+          'aria-pressed="' + (state.intent === v) + '" data-value="' + v + '"',
+        ),
+      )
+      .join("") +
+    "</div></section>" +
+    "<section><h3>Session record</h3><p>" +
+    state.sampleIds.length +
+    " writer samples opened · " +
+    state.reads.length +
+    " distinct issue pieces opened · " +
+    state.receipts.length +
+    " simulated months.</p>" +
+    '<p class="fine">Only this browser stores choices. An observer can download the anonymous session record, then start a new session for the next tester.</p><div class="controls">' +
+    button("Download session record", "session") +
+    button("Start a new session", "reset", "linkbtn") +
+    "</div></section>" +
+    "<section><h3>First paid cohort</h3><p>Ask six publishers to opt in one paid tier and nominate a piece for the Friday list. Confirm access duration, what the tier includes, the $4 share, and refund terms. The operator grants access on each publisher’s system after a verified invoice and removes only bundle access at expiry. Keep existing direct subscriptions separate.</p><p>Invite free or lapsed readers. After each month, compare renewals, swaps, two-writer readership and prior direct subscriptions. Ask each writer whether the net new income justifies another month.</p></section></div>"
+  );
+}
+function render() {
+  const view = currentView();
+  for (const a of document.querySelectorAll("[data-view]")) {
+    if (a.dataset.view === view) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  panel.innerHTML =
+    view === "payments"
+      ? payments()
+      : view === "pilot"
+        ? notes()
+        : editing
+          ? builder()
+          : last()
+            ? member()
+            : stage === "review"
+              ? confirmation()
+              : builder();
+  if (privateStorage)
+    status(
+      "Browser storage is unavailable. Export the session before closing this page.",
+    );
+}
+function download(name, contents, type) {
+  const href = URL.createObjectURL(new Blob([contents], { type }));
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+}
+function csv() {
+  const header = [
+    "demo_period",
+    "status",
+    "writer_id",
+    "writer_name",
+    "writer_due_usd",
+    "collected_usd",
+    "fees_usd",
+    "desk_net_usd",
+  ];
+  // Invoice totals appear once so all numeric columns can be summed.
+  const rows = state.receipts.flatMap((r) => {
+    const a = invoiceSplit(r);
+    return a.writers.map((w, i) => [
+      r.period,
+      r.status,
+      w.id,
+      writerById.get(w.id).name,
+      (w.cents / 100).toFixed(2),
+      ...["collected", "fees", "deskNet"].map((k) =>
+        i === 0 ? (a[k] / 100).toFixed(2) : "",
+      ),
+    ]);
+  });
+  download(
+    "film-desk-simulated-payments.csv",
+    [header, ...rows].map((r) => r.join(",")).join("\r\n"),
+    "text/csv",
+  );
+}
+panel.addEventListener(
+  "toggle",
+  (e) => {
+    const d = e.target;
+    if (!d.open) return;
+    const sample = d.dataset.sample,
+      id = d.dataset.read,
+      r = last();
+    if (sample && !state.sampleIds.includes(sample))
+      state.sampleIds.push(sample);
+    if (
+      id &&
+      r?.status === "paid" &&
+      !state.reads.some((x) => x.period === r.period && x.id === id)
+    )
+      state.reads.push({ period: r.period, id });
+    persist();
+  },
+  true,
+);
+panel.addEventListener("click", (e) => {
+  const target = e.target.closest("[data-action]");
+  if (!target) return;
+  const action = target.dataset.action,
+    id = target.dataset.id,
+    period = Number(target.dataset.period);
+  let message = "",
+    focus;
+  if (action === "jump") {
+    e.preventDefault();
+    document.getElementById("lineup").focus();
+    return;
+  }
+  if (action === "pick") {
+    if (state.draft.includes(id))
+      state.draft = state.draft.filter((x) => x !== id);
+    else if (state.draft.length < SLOTS) state.draft.push(id);
+    else {
+      status("Your three slots are full. Remove one writer to add another.");
+      return;
+    }
+    message = state.draft.length + " of 3 selected.";
+    focus = "pick-" + id;
+  }
+  if (action === "shared" && sharedLineup) {
+    state.draft = [...sharedLineup];
+    message = "Shared lineup loaded. Your choices are editable.";
+    focus = "lineup";
+  }
+  if (action === "share" && validLineup(state.draft)) {
+    const link = new URL(location.pathname, location.origin);
+    link.searchParams.set("picks", state.draft.join(","));
+    const copyFallback = () => {
+      const box = document.createElement("input");
+      box.type = "url";
+      box.readOnly = true;
+      box.value = link.href;
+      box.setAttribute("aria-label", "Lineup link to copy");
+      target.after(box);
+      box.focus();
+      box.select();
+      status("Copy the selected lineup link.");
+    };
+    if (navigator.clipboard?.writeText)
+      navigator.clipboard
+        .writeText(link.href)
+        .then(
+          () =>
+            status(
+              "Lineup link copied. Only the three writer choices are shared.",
+            ),
+          copyFallback,
+        );
+    else copyFallback();
+    return;
+  }
+  if (action === "curator") {
+    state.draft = [...curatorPicks];
+    message =
+      "The editor’s three picks are selected. You can still change them.";
+    focus = "lineup";
+  }
+  if (action === "review" && validLineup(state.draft)) {
+    if (last()) {
+      state.next = [...state.draft];
+      editing = false;
+      message =
+        "Saved for month " +
+        (last().period + 1) +
+        ". The current statement is unchanged.";
+    } else {
+      stage = "review";
+      focus = "view-heading";
+    }
+  }
+  if (action === "edit-first") {
+    stage = "choose";
+    focus = "view-heading";
+  }
+  if (action === "start" && !last() && validLineup(state.draft)) {
+    state.next = [...state.draft];
+    settlePeriod(state, period, true);
+    message = "First test payment recorded. Your Friday list is ready.";
+  }
+  if (action === "change") {
+    state.draft = [...state.next];
+    editing = true;
+    focus = "view-heading";
+  }
+  if (action === "discard") {
+    state.draft = [...state.next];
+    editing = false;
+  }
+  if (action === "renew" || action === "fail") {
+    const ok = settlePeriod(state, period, action === "renew");
+    message = ok
+      ? "Month " + period + " is recorded."
+      : "Test renewal failed. No new money was allocated.";
+  }
+  if (action === "pause") {
+    state.paused = true;
+    message = "Renewal paused.";
+  }
+  if (action === "resume") {
+    state.paused = false;
+    message = "Renewal resumed.";
+  }
+  if (action === "refund") {
+    const r = state.receipts.find((x) => x.period === period);
+    if (r?.status === "paid") {
+      r.status = "refunded";
+      message = "Month " + period + " reversed in the test ledger.";
+    }
+  }
+  if (action === "intent") {
+    state.intent = target.dataset.value;
+    message = "Purchase decision saved on this device.";
+  }
+  if (action === "csv") {
+    csv();
+    return;
+  }
+  if (action === "session") {
+    download(
+      "film-desk-reader-session.json",
+      JSON.stringify({ version: 1, simulation: true, ...state }, null, 2),
+      "application/json",
+    );
+    return;
+  }
+  if (action === "reset") {
+    if (
+      !confirm(
+        "Clear this local pilot session? Download it first if you want to keep it.",
+      )
+    )
+      return;
+    state = freshSession();
+    stage = "choose";
+    editing = false;
+    persist();
+    location.hash = "reader";
+    message = "New reader session started.";
+  }
+  rerender(message, focus);
+});
+window.addEventListener("hashchange", () => {
+  status("");
+  render();
+});
+render();
