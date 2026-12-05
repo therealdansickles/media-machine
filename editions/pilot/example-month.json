@@ -1,0 +1,58 @@
+{
+  "month": "2027-01",
+  "currency": "USD",
+  "writers": [
+    "festivals",
+    "sales",
+    "nonfiction",
+    "exhibition",
+    "criticism",
+    "budgets"
+  ],
+  "invoices": [
+    {
+      "month": "2027-01",
+      "currency": "USD",
+      "invoice": "example_invoice_1",
+      "subscription": "example_sub_1",
+      "status": "paid",
+      "subtotalCents": 1500,
+      "receivedSubtotalCents": 1500,
+      "refundedSubtotalCents": 0,
+      "feeCents": 75,
+      "picks": ["festivals", "sales", "nonfiction"]
+    },
+    {
+      "month": "2027-01",
+      "currency": "USD",
+      "invoice": "example_invoice_2",
+      "subscription": "example_sub_2",
+      "status": "paid",
+      "subtotalCents": 1500,
+      "receivedSubtotalCents": 1500,
+      "refundedSubtotalCents": 0,
+      "feeCents": 75,
+      "picks": ["sales", "criticism", "exhibition"]
+    },
+    {
+      "month": "2027-01",
+      "currency": "USD",
+      "invoice": "example_invoice_3",
+      "subscription": "example_sub_3",
+      "status": "refunded",
+      "subtotalCents": 1500,
+      "receivedSubtotalCents": 1500,
+      "refundedSubtotalCents": 1500,
+      "feeCents": 75,
+      "picks": ["festivals", "criticism", "budgets"]
+    }
+  ],
+  "transfers": [
+    {
+      "month": "2027-01",
+      "reference": "example_transfer_1",
+      "writer": "sales",
+      "cents": 400
+    }
+  ]
+}
