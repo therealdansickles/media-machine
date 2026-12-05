@@ -146,3 +146,24 @@ test("partial, disputed, wrong-currency and conflicting invoices stop a statemen
   d.transfers.push({ ...d.transfers[0], cents: 17 });
   assert.throws(() => statement(d), /Conflicting transfer/);
 });
+
+test("legacy sessions and price scenarios preserve the three writer shares", async () => {
+  const { invoiceSplit } = await import("../bundle/session.js");
+  const historical = { status: "paid", picks: [...curatorPicks], period: 1 };
+  assert.equal(invoiceSplit(historical).fees, 75);
+  const current = demo();
+  settlePeriod(current, 1, true);
+  assert.equal(invoiceSplit(current.receipts[0]).fees, 234);
+  const { pilotEconomics } = await import("../bundle/ledger.js");
+  const old = demo();
+  delete old.direct;
+  delete old.reason;
+  assert.deepEqual(loadSession(JSON.stringify(old)).direct, []);
+  for (const [price, expected] of [[1500, 3300], [1800, 16250]]) {
+    const model = pilotEconomics(price, 50, 4);
+    assert.equal(model.writerTotal, 60000);
+    assert.equal(model.contribution, expected);
+    assert.equal(model.afterLabor, expected - 12000);
+  }
+  assert.equal(pilotEconomics(1500, -1, 4), null);
+});

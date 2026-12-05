@@ -32,3 +32,18 @@ export function splitInvoice({ status, subtotalCents, feeCents, picks }) {
     deskNet: collected - feeCents - SLOTS * perWriter,
   };
 }
+
+// Hypothetical US web fee stress test, expressed in cents per settled invoice.
+export function modeledFee(priceCents) {
+  return Math.round(priceCents * 0.136) + 30;
+}
+export function pilotEconomics(priceCents, readers, hours) {
+  if (!Number.isSafeInteger(priceCents) || priceCents <= 0 ||
+      !Number.isSafeInteger(readers) || readers < 0 ||
+      !Number.isFinite(hours) || hours < 0) return null;
+  const gross = priceCents * readers;
+  const writerTotal = WRITER_SHARE * SLOTS * readers;
+  const feePerReader = modeledFee(priceCents);
+  const contribution = gross - writerTotal - feePerReader * readers;
+  return { gross, writerTotal, contribution, afterLabor: contribution - Math.round(hours * 3000) };
+}

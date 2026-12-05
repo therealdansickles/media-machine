@@ -1,5 +1,5 @@
-import { writers, writerById, curatorPicks } from "./catalog.js";
-import { SLOTS, PRICE, WRITER_SHARE } from "./ledger.js";
+import { writers, writerById, projects } from "./catalog.js";
+import { SLOTS, PRICE, WRITER_SHARE, pilotEconomics } from "./ledger.js";
 import {
   freshSession,
   loadSession,
@@ -9,11 +9,12 @@ import {
   DEMO_FEE,
 } from "./session.js";
 
+const practice = new URL(location.href).searchParams.get("practice") === "1";
 const key = "media-machine.film-desk.bundle.v1";
 let state = freshSession();
 let privateStorage = false;
 try {
-  state = loadSession(localStorage.getItem(key));
+  if (!practice) state = loadSession(localStorage.getItem(key));
 } catch {
   privateStorage = true;
 }
@@ -27,7 +28,7 @@ const panel = document.getElementById("panel");
 const notice = document.getElementById("notice");
 const last = () => state.receipts.at(-1);
 const currentView = () =>
-  ["payments", "pilot"].includes(location.hash.slice(1))
+  ["payments", "pilot", "sample"].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : "reader";
 const cash = (n) =>
@@ -39,6 +40,7 @@ const status = (text) => {
   notice.textContent = text;
 };
 function persist() {
+  if (practice) return;
   try {
     localStorage.setItem(key, JSON.stringify(state));
   } catch {
@@ -100,120 +102,75 @@ function list(ids) {
         '<li class="' +
         (ids[i] ? "" : "inactive") +
         '">' +
-        (ids[i] ? writerById.get(ids[i]).name : "Open writer slot") +
+        (ids[i] ? writerById.get(ids[i]).name : "Choose a writer") +
         "</li>",
     ).join("") +
     "</ul>"
   );
 }
 function roster() {
-  return writers
-    .map((w) => {
-      const chosen = state.draft.includes(w.id);
-      return (
-        '<article class="card"><div class="row"><div><span class="beat">' +
-        w.beat +
-        "</span><h3>" +
-        w.name +
-        "</h3></div>" +
-        button(
-          chosen ? "Remove" : "Add",
-          "pick",
-          "pick",
-          'id="pick-' +
-            w.id +
-            '" data-id="' +
-            w.id +
-            '" aria-pressed="' +
-            chosen +
-            '" aria-label="' +
-            (chosen ? "Remove " : "Add ") +
-            w.name +
-            '"',
-        ) +
-        '</div><p class="desc">' +
-        w.intro +
-        '</p><details data-sample="' +
-        w.id +
-        '"><summary>Read sample</summary><strong>' +
-        w.title +
-        "</strong><p>" +
-        w.sample +
-        "</p></details></article>"
-      );
-    })
-    .join("");
+  return writers.map((w) => {
+    const chosen = state.draft.includes(w.id);
+    const existing = state.direct.includes(w.id);
+    return `<article class="card${chosen ? " selected" : ""}">
+      <div class="row"><div><span class="beat">${w.beat}</span><h3>${w.title}</h3></div>
+      ${button(chosen ? "Remove" : "Add", "pick", "pick", `id="pick-${w.id}" data-id="${w.id}" aria-pressed="${chosen}" aria-label="${chosen ? "Remove" : "Add"} ${w.name}" ${existing ? "disabled" : ""}`)}
+      </div><p class="byline">By ${w.name}</p>
+      <p class="benefit"><strong>Paid access</strong> · ${w.benefit}</p>
+      <details data-sample="${w.id}"><summary>Read free sample</summary><p>${w.sample}</p></details>
+      ${existing ? '<small class="existing-mark">Already in your direct subscriptions</small>' : ""}
+      </article>`;
+  }).join("");
+}
+function directCheck() {
+  return `<details class="direct" id="direct-check"><summary>Already pay for one of these?</summary>
+    <p>Mark publications you pay for directly. We’ll leave those out of your bundle. Your original subscriptions and bills stay as they are.</p>
+    <div class="direct-list">${writers.map(w => `<label><input id="direct-${w.id}" type="checkbox" data-id="${w.id}" data-direct ${state.direct.includes(w.id) ? "checked" : ""}> ${w.name} · ${w.beat}</label>`).join("")}</div>
+    </details>`;
 }
 function builder() {
   const renewal = Boolean(last());
   const complete = validLineup(state.draft);
-  return (
-    '<div class="spread"><section>' +
-    heading(
-      renewal ? "Choose next month’s writers" : "Choose your writers",
-      "Six fictional bylines show how the pilot works. Read a sample, then pick any three.",
-    ) +
-    (sharedLineup
-      ? "<p>" +
-        button(
-          "Use shared lineup: " + names(sharedLineup),
-          "shared",
-          "outline",
-        ) +
-        "</p>"
-      : "") +
-    '<div class="row"><button class="linkbtn" data-action="curator">Use the editor’s three picks</button><a href="#lineup" data-action="jump">' +
-    state.draft.length +
-    '/3 · Review lineup</a></div><div class="roster">' +
-    roster() +
-    "</div></section>" +
-    '<aside class="sheet" id="lineup" tabindex="-1"><span class="cap">Your selection · ' +
-    state.draft.length +
-    " of 3</span><h2>Reading bundle</h2>" +
-    list(state.draft) +
-    totals() +
-    button(
-      renewal ? "Save next lineup" : "Review this bundle",
-      "review",
-      "primary",
-      complete ? "" : "disabled",
-    ) +
-    (complete ? button("Copy lineup link", "share", "linkbtn") : "") +
-    (renewal ? button("Keep previous lineup", "discard", "linkbtn") : "") +
-    '<p class="fine">' +
-    (renewal
-      ? "Changes begin with the next successful renewal."
-      : "This rehearsal uses sample writing and simulated payments.") +
-    "</p></aside></div>"
-  );
+  const needed = SLOTS - state.draft.length;
+  return `<div class="spread"><section>
+    ${heading(renewal ? "Choose next month’s writers" : "Build your reading bundle",
+      "Pick any three below, or start with a project and change the writers. These six publications and their benefits are fictional examples.")}
+    ${sharedLineup ? button("Use shared lineup: " + names(sharedLineup), "shared", "outline") : ""}
+    <div class="projects" role="group" aria-label="Project starting points">${projects.map(proj =>
+      button(proj.label, "project", "outline", `id="project-${proj.id}" data-id="${proj.id}" aria-pressed="${proj.picks.every(id => state.draft.includes(id))}"`)).join("")}</div>
+    ${directCheck()}
+    <div class="roster">${roster()}</div></section>
+    <aside class="sheet" id="lineup" tabindex="-1">
+      <span class="cap">Your bundle · ${state.draft.length} of 3</span><h2>Monthly selection</h2>${list(state.draft)}
+      <div class="pair"><span>Monthly total before tax</span><strong class="price">$15</strong></div>
+      ${button(renewal ? "Save next lineup" : "Review my bundle", "review", "primary", complete ? "" : "disabled")}
+      <p class="fine">${needed ? "Choose " + needed + " more to continue." : renewal ? "Changes start with the next successful renewal." : "Preview only. No card or payment."}</p>
+      ${complete ? button("Copy lineup link", "share", "linkbtn") : ""}
+      ${renewal ? button("Keep previous lineup", "discard", "linkbtn") : ""}
+      <details><summary>Where does my $15 go?</summary><p>$4 goes to each writer you select for a paid month. The other $3 covers the Desk and fees.</p></details>
+      <details><summary>What arrives in my inbox?</summary><p>The Desk sends one Friday email. A publisher may also send its regular emails according to your settings there. Paid access would start when your subscription is activated.</p></details>
+    </aside>
+    <div class="mobile-lineup"><span>${state.draft.length} of 3 selected · $15/mo</span>
+      ${complete ? button(renewal ? "Save next lineup" : "Review my bundle","review","primary") : button("View my picks","jump","outline")}</div></div>`;
+}
+function sampleIssue() {
+  return `<section class="reading sample-sheet">${heading("A Friday at the Film Desk","A sample issue for a producer planning a release. Each link would open the writer’s original publication. These examples are free to read here.")}
+    ${["budgets","festivals","sales"].map(id => {
+      const w = writerById.get(id);
+      return `<article><span class="beat">${w.beat} · ${w.name}</span><h3>${w.title}</h3><p class="desc">${w.intro}</p><details data-sample="${id}"><summary>Read free sample</summary><p>${w.sample}</p></details></article>`;
+    }).join("")}<p><a class="cta" href="${last() ? "#reader" : "#build"}">${last() ? "Back to my bundle" : "Build my bundle"}</a></p></section>`;
 }
 function confirmation() {
-  return (
-    '<div class="spread"><section>' +
-    heading(
-      "Review your bundle",
-      "The proposed subscription includes paid access to all three participating publications for the month, plus one Friday reading list. This preview opens sample issues.",
-    ) +
-    state.draft
-      .map((id) => {
-        const w = writerById.get(id);
-        return (
-          '<article class="card"><span class="beat">' +
-          w.beat +
-          "</span><h3>" +
-          w.name +
-          '</h3><p class="desc">' +
-          w.title +
-          "</p></article>"
-        );
-      })
-      .join("") +
-    '</section><aside class="sheet"><span class="cap">First month · preview</span><h2>What you’d pay</h2>' +
-    totals() +
-    button("Simulate first payment", "start", "primary", 'data-period="1"') +
-    button("Edit my picks", "edit-first", "linkbtn") +
-    '<p class="fine">No card required. You can try a renewal, a failed payment, and a refund in this preview.</p></aside></div>'
-  );
+  return `<div class="spread"><section>${heading("Review your bundle","One month of the paid tiers below. The proposed subscription would give you access at the publishers’ sites once activated, plus a Friday email.")}
+    ${state.draft.map(id => {
+      const w = writerById.get(id);
+      return `<article class="card"><span class="beat">${w.beat}</span><h3>${w.name}</h3><p>${w.benefit}</p></article>`;
+    }).join("")}
+    ${button("Edit my picks or flag a direct subscription","edit-first","linkbtn")}
+    </section><aside class="sheet"><span class="cap">First month · preview</span><h2>Your monthly total</h2>${totals()}
+    <p>$4 to each selected writer. Swap picks or pause before your next renewal. Your direct subscriptions have their own billing.</p>
+    ${button("Preview my first month", "start", "primary", 'data-period="1"')}
+    <p class="fine">Records a simulated $15 payment on this device. No card required.</p></aside></div>`;
 }
 function digest(r) {
   if (r.status !== "paid")
@@ -221,7 +178,7 @@ function digest(r) {
   return (
     '<div class="reading"><span class="cap">Sample Friday issue · Month ' +
     r.period +
-    "</span><h2>Your Friday reading list</h2>" +
+    '</span><h2 id="reading-title" tabindex="-1">Your Friday reading list</h2>' +
     r.picks
       .map((id) => {
         const w = writerById.get(id);
@@ -234,7 +191,7 @@ function digest(r) {
           w.title +
           '</h3><details data-read="' +
           id +
-          '"><summary>Read desk piece</summary><p>' +
+          '"><summary>Read sample piece</summary><p>' +
           w.sample +
           "</p></details></article>"
         );
@@ -247,10 +204,11 @@ function member() {
   const r = last();
   const end = r.period >= 3;
   const upcoming = r.period + 1;
+  const overlap = state.next.some(id => state.direct.includes(id));
   return (
     '<div class="spread"><section>' +
     digest(r) +
-    '<p class="fine">In the paid pilot, each selected publisher grants access to its full participating subscription tier. This demo reuses one sample issue across billing cycles.</p></section>' +
+    '<p class="fine">The proposed subscription includes the listed paid benefits at each publication. This preview repeats sample writing across billing cycles.</p></section>' +
     '<aside class="sheet"><span class="cap">Month ' +
     r.period +
     " · " +
@@ -259,7 +217,7 @@ function member() {
     (end ? "Pilot complete" : "Next renewal") +
     "</h2>" +
     (end
-      ? "<p>You reached the third billing cycle. Review the writer statement and record your purchase decision in Pilot notes.</p>"
+      ? "<p>You reached the third preview month. You can review the writer statement or record your decision in Pilot notes.</p>"
       : state.paused
         ? "<p>Renewal is paused. Your current paid issue remains available.</p>" +
           button("Resume renewal", "resume", "primary")
@@ -268,6 +226,7 @@ function member() {
           " lineup</p>" +
           list(state.next) +
           button("Change next month’s picks", "change", "linkbtn") +
+          (overlap ? "<p>One of these writers is marked as a direct subscription. Change your next picks before renewing.</p>" : "") +
           (state.failed
             ? "<p><strong>Test renewal failed.</strong> The writer ledger has no new entry. Retry with the same lineup.</p>"
             : "") +
@@ -275,19 +234,43 @@ function member() {
             state.failed ? "Retry simulated renewal" : "Simulate renewal · $15",
             "renew",
             "primary",
-            'data-period="' + upcoming + '"',
+            'data-period="' + upcoming + '"' + (overlap ? ' disabled' : ''),
           ) +
           '<div class="controls">' +
           button(
             "Try failed renewal",
             "fail",
             "linkbtn",
-            'data-period="' + upcoming + '"',
+            'data-period="' + upcoming + '"' + (overlap ? ' disabled' : ''),
           ) +
           button("Pause renewal", "pause", "linkbtn") +
           "</div>") +
     '<p><a href="#payments">View writer payments</a></p></aside></div>'
   );
+}
+function modelPanel() {
+  return `<section class="model" aria-labelledby="model-title"><h3 id="model-title">Can the Desk cover its costs?</h3>
+    <p>Try a monthly scenario with three $4 writer shares. This illustration uses 10% for the platform, 2.9% plus 30¢ for a US card, 0.7% for recurring billing, and $30 per hour for Desk work. Actual bundle terms are pending.</p>
+    <div class="model-inputs">
+      <label>Monthly price (USD)<select id="model-price"><option value="1500">$15</option><option value="1800">$18</option><option value="2000">$20</option></select></label>
+      <label>Paying readers<input id="model-readers" type="number" min="0" max="100000" value="50"></label>
+      <label>Desk hours per month<input id="model-hours" type="number" min="0" max="10000" step="0.25" value="4"></label>
+    </div><div id="model-result" aria-live="polite"></div>
+    <p class="fine">Illustrative amounts before acquisition, taxes, refunds and other overhead. <a href="https://support.substack.com/hc/en-us/articles/360037607131-How-much-does-Substack-cost">Published fee assumptions</a></p></section>`;
+}
+function updateModel() {
+  const result = document.getElementById("model-result");
+  if (!result) return;
+  const controls = ["model-price", "model-readers", "model-hours"].map(id => document.getElementById(id));
+  if (controls.some(el => el.value.trim() === "" || !el.validity.valid)) {
+    result.textContent = "Enter a valid price, reader count and number of hours.";
+    return;
+  }
+  const model = pilotEconomics(...controls.map(el => Number(el.value)));
+  if (!model) return;
+  result.innerHTML = [["Reader payments", model.gross], ["Writer payouts", model.writerTotal],
+    ["Desk after fees", model.contribution], ["Desk after labor", model.afterLabor]].map(([label, amount]) =>
+    `<div class="pair"><span>${label}</span><strong>${cash(amount)}</strong></div>`).join("");
 }
 function payments() {
   const amounts = new Map(writers.map((w) => [w.id, 0]));
@@ -348,7 +331,7 @@ function payments() {
           )
           .join("")
       : '<p>Build a bundle and simulate its first payment to generate the first statement.</p><a href="#reader">Open bundle builder</a>') +
-    "</section></section>" +
+    "</section>" + modelPanel() + "</section>" +
     '<aside class="sheet"><span class="cap">Pilot ledger · USD</span><h2>Reconciliation</h2>' +
     '<div class="pair"><span>Collected after refunds</span><strong>' +
     cash(collected) +
@@ -360,9 +343,9 @@ function payments() {
     '</strong></div><div class="pair"><span>Desk after fees</span><strong>' +
     cash(net) +
     "</strong></div>" +
-    '<p class="fine">The demo assumes ' +
+    '<p class="fine">New preview receipts assume ' +
     cash(DEMO_FEE) +
-    " total fees per successful charge, retained after a full refund. Use actual processor fees at settlement. Tax is outside the $15 split.</p>" +
+    " in platform and payment fees per successful charge, retained in this refund example. Older receipts keep their original fee assumption. Use actual fees at settlement. Tax is outside the $15 split.</p>" +
     (state.receipts.length
       ? button("Download payment CSV", "csv", "primary")
       : "") +
@@ -377,7 +360,7 @@ function notes() {
       "Start with five observed reader sessions. A paid three-month cohort of up to 50 readers depends on written publisher terms and a working, permitted checkout.",
     ) +
     "<section><h3>Reader test</h3><ol><li>Choose three writers without help. Ask what the $15 buys and who gets paid.</li><li>Read two pieces. Swap one writer for next month, then find out when the change takes effect.</li><li>Check both months in Writer payments. Ask if the reader would actually buy this bundle.</li></ol>" +
-    '<p>Would you buy the lineup you chose for $15 a month?</p><div class="controls">' +
+    '<label for="reason">At $15 a month, what would you actually do, and why?</label><textarea id="reason" rows="3" maxlength="500" aria-describedby="reason-help"></textarea><p class="fine" id="reason-help">Optional. Included in the local session export. Leave out contact details.</p><p>Would you buy the lineup you chose at that price?</p><div class="controls">' +
     [
       ["yes", "Yes"],
       ["no", "No"],
@@ -400,7 +383,7 @@ function notes() {
     " distinct issue pieces opened · " +
     state.receipts.length +
     " simulated months.</p>" +
-    '<p class="fine">Only this browser stores choices. An observer can download the anonymous session record, then start a new session for the next tester.</p><div class="controls">' +
+    '<p class="fine">Export the anonymous record after the interview. <a href="?practice=1">Open a fresh practice run</a> to try the flow without changing saved choices. Practice runs clear on reload.</p><div class="controls">' +
     button("Download session record", "session") +
     button("Start a new session", "reset", "linkbtn") +
     "</div></section>" +
@@ -418,8 +401,12 @@ function render() {
     if (a.dataset.view === view) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
+  const offer = document.getElementById("offer");
+  offer.classList.toggle("compact-mast", Boolean(last()) || view !== "reader" || stage === "review");
   panel.innerHTML =
-    view === "payments"
+    view === "sample"
+      ? sampleIssue()
+      : view === "payments"
       ? payments()
       : view === "pilot"
         ? notes()
@@ -430,6 +417,9 @@ function render() {
             : stage === "review"
               ? confirmation()
               : builder();
+  updateModel();
+  const reason = document.getElementById("reason");
+  if (reason) reason.value = state.reason;
   if (privateStorage)
     status(
       "Browser storage is unavailable. Export the session before closing this page.",
@@ -510,6 +500,7 @@ panel.addEventListener("click", (e) => {
     return;
   }
   if (action === "pick") {
+    if (state.direct.includes(id)) return;
     if (state.draft.includes(id))
       state.draft = state.draft.filter((x) => x !== id);
     else if (state.draft.length < SLOTS) state.draft.push(id);
@@ -521,7 +512,7 @@ panel.addEventListener("click", (e) => {
     focus = "pick-" + id;
   }
   if (action === "shared" && sharedLineup) {
-    state.draft = [...sharedLineup];
+    state.draft = sharedLineup.filter(pick => !state.direct.includes(pick));
     message = "Shared lineup loaded. Your choices are editable.";
     focus = "lineup";
   }
@@ -552,13 +543,14 @@ panel.addEventListener("click", (e) => {
     else copyFallback();
     return;
   }
-  if (action === "curator") {
-    state.draft = [...curatorPicks];
-    message =
-      "The editor’s three picks are selected. You can still change them.";
-    focus = "lineup";
+  if (action === "project") {
+    const project = projects.find(p => p.id === id);
+    if (!project) return;
+    state.draft = project.picks.filter(pick => !state.direct.includes(pick));
+    message = project.label + " selected. " + state.draft.length + " of 3 writers. You can change any pick.";
+    focus = "project-" + id;
   }
-  if (action === "review" && validLineup(state.draft)) {
+  if (action === "review" && validLineup(state.draft) && !state.draft.some(id => state.direct.includes(id))) {
     if (last()) {
       state.next = [...state.draft];
       editing = false;
@@ -575,21 +567,23 @@ panel.addEventListener("click", (e) => {
     stage = "choose";
     focus = "view-heading";
   }
-  if (action === "start" && !last() && validLineup(state.draft)) {
+  if (action === "start" && !last() && validLineup(state.draft) && !state.draft.some(id => state.direct.includes(id))) {
     state.next = [...state.draft];
     settlePeriod(state, period, true);
-    message = "First test payment recorded. Your Friday list is ready.";
+    message = "Your sample Friday issue is ready. No charge was made.";
+    focus = "reading-title";
   }
   if (action === "change") {
-    state.draft = [...state.next];
+    state.draft = state.next.filter(id => !state.direct.includes(id));
     editing = true;
     focus = "view-heading";
   }
   if (action === "discard") {
-    state.draft = [...state.next];
+    state.draft = state.next.filter(id => !state.direct.includes(id));
     editing = false;
   }
   if (action === "renew" || action === "fail") {
+    if (state.next.some(id => state.direct.includes(id))) return;
     const ok = settlePeriod(state, period, action === "renew");
     message = ok
       ? "Month " + period + " is recorded."
@@ -642,8 +636,35 @@ panel.addEventListener("click", (e) => {
   }
   rerender(message, focus);
 });
-window.addEventListener("hashchange", () => {
+panel.addEventListener("input", (event) => {
+  if (event.target.closest(".model-inputs")) { updateModel(); return; }
+  if (event.target.id !== "reason") return;
+  state.reason = event.target.value.slice(0, 500);
+  persist();
+});
+panel.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!input.matches("[data-direct]")) return;
+  const id = input.dataset.id;
+  // Direct subscriptions are an enrollment check. A renewal changes only when saved.
+  state.direct = input.checked ? [...new Set([...state.direct, id])] : state.direct.filter(x => x !== id);
+  if (input.checked) state.draft = state.draft.filter(x => x !== id);
+  persist();
+  render();
+  document.getElementById("direct-check").open = true;
+  document.getElementById("direct-" + id).focus();
+  status("Direct subscriptions updated. " + state.draft.length + " of 3 selected.");
+});
+function navigate() {
   status("");
   render();
+  document.getElementById("view-heading")?.focus();
+}
+document.getElementById("build-link").addEventListener("click", (event) => {
+  if (location.hash === "#build") {
+    event.preventDefault();
+    document.getElementById("view-heading")?.focus();
+  }
 });
+window.addEventListener("hashchange", navigate);
 render();

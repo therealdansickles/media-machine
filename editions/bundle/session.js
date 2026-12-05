@@ -1,7 +1,8 @@
 import { writerById } from "./catalog.js";
-import { completePicks, splitInvoice, PRICE } from "./ledger.js";
+import { completePicks, splitInvoice, modeledFee, PRICE } from "./ledger.js";
 
-export const DEMO_FEE = 75;
+export const DEMO_FEE = modeledFee(PRICE);
+const legacyFee = 75;
 export function validLineup(ids, full = true) {
   return (
     Array.isArray(ids) &&
@@ -14,11 +15,13 @@ export function validLineup(ids, full = true) {
 export function freshSession() {
   return {
     draft: [],
+    direct: [],
     next: [],
     receipts: [],
     reads: [],
     sampleIds: [],
     intent: "",
+    reason: "",
     failed: false,
     paused: false,
   };
@@ -37,6 +40,7 @@ export function loadSession(raw) {
         (r, i) =>
           r.period === i + 1 &&
           validLineup(r.picks) &&
+          (r.feeCents === undefined || (Number.isSafeInteger(r.feeCents) && r.feeCents >= 0)) &&
           ["paid", "refunded"].includes(r.status),
       ) ||
       !Array.isArray(s.reads) ||
@@ -49,6 +53,9 @@ export function loadSession(raw) {
       (s.receipts.length && !validLineup(s.next))
     )
       return blank;
+    s.direct ??= [];
+    s.reason = typeof s.reason === "string" ? s.reason.slice(0, 500) : "";
+    if (!Array.isArray(s.direct) || !validSampleIds(s.direct)) return blank;
     return s;
   } catch {
     return blank;
@@ -77,11 +84,12 @@ export function settlePeriod(s, expectedPeriod, success) {
     period: expectedPeriod,
     picks: [...s.next],
     status: "paid",
+    feeCents: DEMO_FEE,
   });
   s.failed = false;
   s.draft = [...s.next];
   return true;
 }
 export function invoiceSplit(receipt) {
-  return splitInvoice({ ...receipt, subtotalCents: PRICE, feeCents: DEMO_FEE });
+  return splitInvoice({ ...receipt, subtotalCents: PRICE, feeCents: receipt.feeCents ?? legacyFee });
 }

@@ -451,3 +451,74 @@ h2:focus {
     font-size: 1rem;
   }
 }
+
+/* Keep the publication masthead and the offer readable at phone widths. */
+.mast { align-items: center; grid-template-columns: 1fr 1.1fr; padding-block: 2.5rem; }
+.deck { max-width: 37rem; }
+.deck p { display: block; font-size: clamp(1.85rem, 3.25vw, 3rem); line-height: 1.04; }
+.deck span { display: block; max-width: 53ch; }
+.hero-actions, .projects { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; }
+.hero-actions { margin-top: 1rem; }
+.hero-actions a, .cta { font-weight: 650; }
+.cta { display: inline-block; background: var(--accent); color: var(--ink); padding: .65rem 1rem; border: 1px solid var(--ink); text-decoration: none; }
+.cta:hover { background: #e7f77e; }
+.compact-mast { padding-block: 1.1rem; display: block; }
+.compact-mast h1 { font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.05; }
+.compact-mast h1 br, .compact-mast .deck { display: none; }
+.compact-mast h1 em::before { content: " "; }
+.projects { gap: .5rem; margin: .55rem 0 .8rem; }
+.projects button { font-size: .96rem; padding: .48rem .65rem; }
+.projects button[aria-pressed="true"] { color: var(--paper); background: var(--ink); }
+.direct { border-top: 1px solid var(--line); margin-top: 1rem; padding: .55rem 0; }
+summary { cursor: pointer; }
+.direct summary, .sheet summary, .card summary, .reading summary, .notes summary { min-height: 44px; padding-block: .55rem; }
+.direct-list { display: grid; gap: .2rem; margin-bottom: .6rem; }
+.direct-list label { display: flex; align-items: center; min-height: 2.75rem; gap: .5rem; }
+.direct-list input { width: 1.1rem; height: 1.1rem; }
+.card .row { align-items: flex-start; }
+.card h3 { margin-top: .35rem; }
+.byline { color: var(--muted); margin: 0; }
+.benefit { margin: .48rem 0 .08rem; }
+.card.selected { border-left: 3px solid var(--ink); padding-left: .8rem; }
+.existing-mark { color: var(--muted); }
+.sheet > .linkbtn { display: block; margin: .2rem 0 .65rem; }
+.sheet details { border-top: 1px solid var(--line); margin-top: .6rem; }
+.sheet .cap, .beat, .stamp { font-size: .875rem; }
+.sample-sheet article { padding-block: 1rem; }
+.sample-sheet .desc { margin: .35rem 0; }
+.notes label { font-weight: 600; display: block; }
+.notes textarea { width: 100%; max-width: 40rem; font: inherit; border: 1px solid var(--ink); padding: .65rem; background: white; }
+footer { align-items: start; }
+footer .views { border: 0; overflow: visible; flex-wrap: wrap; gap: .45rem 1rem; }
+footer .views a { padding: .1rem 0; }
+.mobile-lineup { display: none; }
+@media (min-width: 741px) and (min-height: 740px) {
+  .sheet { position: sticky; top: 1rem; }
+}
+@media (max-width: 740px) {
+  .mast { grid-template-columns: 1fr; padding-block: 1.45rem; gap: 1.15rem; }
+  .mast h1 { font-size: clamp(2.45rem, 9vw, 3.65rem); }
+  .mast h1 br { display: none; }
+  .mast h1 em::before { content: " "; }
+  .deck p { font-size: clamp(1.65rem, 5vw, 2.1rem); display: block; }
+  .compact-mast { padding-block: 1rem; }
+  footer { flex-wrap: wrap; }
+  body:has(.mobile-lineup) { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  body:has(.mobile-lineup) :is(button, input, a, summary, #lineup) { scroll-margin-bottom: 6rem; }
+  .mobile-lineup { display: flex; position: fixed; z-index: 3; bottom: 0; left: 0; right: 0; align-items: center; justify-content: space-between;
+    gap: .5rem; padding: .55rem 1rem calc(.55rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ink); background: var(--paper); }
+  .mobile-lineup span { font-size: .94rem; font-weight: 650; }
+  .mobile-lineup button { padding-inline: .65rem; }
+}
+.model h3 { font: 500 1.65rem/1.15 var(--serif); }
+.model-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem,1fr)); gap: .75rem; }
+.model-inputs label { font-weight: 600; font-size: .94rem; }
+.model-inputs :is(input,select) { width: 100%; min-height: 44px; display: block; margin-top: .3rem; border: 1px solid var(--ink); padding: .4rem; font: inherit; }
+#model-result { margin-block: 1rem; }
+
+@media (max-width: 470px) {
+  .bar { gap: .45rem; }
+  .bar .brand { white-space: nowrap; }
+  .bar .stamp { font-size: .75rem; letter-spacing: .02em; padding: .22rem .35rem; white-space: nowrap; }
+  .bar .brand i { padding-left: .35rem; margin-left: .2rem; font-size: .96rem; }
+}

@@ -2,6 +2,7 @@
 export const writers = [
   {
     id: "festivals",
+    benefit: "Festival dispatch archive and programmer interviews.",
     name: "Nina Vale",
     beat: "Festival dispatches",
     title: "The screening after the premiere",
@@ -11,6 +12,7 @@ export const writers = [
   },
   {
     id: "sales",
+    benefit: "Deal walkthroughs and rights-window breakdowns.",
     name: "Ellis Park",
     beat: "Sales & distribution",
     title: "What does a buyer actually get?",
@@ -20,6 +22,7 @@ export const writers = [
   },
   {
     id: "nonfiction",
+    benefit: "Subscriber interviews about documentary edits and participant review.",
     name: "June Arden",
     beat: "Documentary",
     title: "The scene you show your subject first",
@@ -29,6 +32,7 @@ export const writers = [
   },
   {
     id: "exhibition",
+    benefit: "Booking case studies and screening reports.",
     name: "Theo Bell",
     beat: "Exhibition",
     title: "Booking a second Thursday",
@@ -38,6 +42,7 @@ export const writers = [
   },
   {
     id: "criticism",
+    benefit: "Long-form criticism and the full close-reading archive.",
     name: "Imani Reed",
     beat: "Film criticism",
     title: "Stay for the empty room",
@@ -47,6 +52,7 @@ export const writers = [
   },
   {
     id: "budgets",
+    benefit: "Finishing-budget breakdowns and delivery cost notes.",
     name: "Alex Mora",
     beat: "Production finance",
     title: "The last line in the finishing budget",
@@ -57,3 +63,9 @@ export const writers = [
 ];
 export const curatorPicks = ["festivals", "sales", "nonfiction"];
 export const writerById = new Map(writers.map((w) => [w.id, w]));
+
+export const projects = [
+  { id: "finance", label: "Financing a film", picks: ["budgets", "sales", "nonfiction"] },
+  { id: "festival", label: "Submitting to festivals", picks: curatorPicks },
+  { id: "release", label: "Planning a release", picks: ["sales", "exhibition", "festivals"] },
+];

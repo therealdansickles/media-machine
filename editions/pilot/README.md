@@ -2,7 +2,7 @@
 
 ## The offer to test
 
-A reader buys one month of paid access to three participating film publications for $15 before applicable tax. A curator recommends one piece from each in a Friday reading list. The reader can take the editor’s picks, build their own three, or copy a lineup from another reader. Picks may change at the next paid renewal. Each selected writer earns $4 per settled month; the desk receives $3 before fees. These are pilot terms to agree with writers.
+A reader buys one month of paid access to three participating film publications for $15 before applicable tax. A curator recommends one piece from each in a Friday reading list. The reader can start with a financing, festival, or release lineup, build their own three, or copy a lineup from another reader. Picks may change at the next paid renewal. Each selected writer earns $4 per settled month; the desk receives $3 before fees. These are pilot terms to agree with writers.
 
 The private rehearsal has six fictional bylines, six original sample pieces, one reusable Friday issue, and three simulated billing cycles. Its local state and two downloads are for observed reader sessions. The payout CSV is labeled as simulated. Use the separate operator statement below for actual reconciled invoices.
 
@@ -52,7 +52,7 @@ The output shows earned, transferred and remaining amounts per writer, invoice-l
 
 ## Decide whether to continue
 
-For 50 fully paid months at $15, gross receipts are $750 and writer earnings total $600. With the prototype’s illustrative $0.75 processing cost per payment, the desk has $112.50 before labor or other overhead. A writer selected by ten readers earns $40. These economics favor licensing writing the writer already produces.
+For 50 fully paid months at $15, gross receipts are $750 and writer earnings total $600. At an assumed 13.6% plus $0.30 per charge, the desk has $33 before labor or other overhead. Actual bundle fees require an approved arrangement. Older preview receipts and the settlement fixture retain their recorded fees. A writer selected by ten readers earns $40. These economics favor licensing writing the writer already produces.
 
 Proposed decision criteria for this small cohort: at least 35 of 50 renew for month two, at least half of responding readers report reading two or more writers in a typical week, at least four of six writers want another cycle, and net writer revenue remains positive after displaced direct subscriptions. Track each metric with its denominator and count nonresponses separately. Compare the subgroup who swapped a writer with the subgroup who kept the same three; the result is descriptive at this size. Record acquisition source, fulfilled access, time spent per reader, renewals, refunds and cancellations. Before expanding, cost that staff time against the actual desk contribution.
 
