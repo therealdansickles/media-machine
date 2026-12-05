@@ -374,7 +374,7 @@ function notes() {
     '<div class="notes">' +
     heading(
       "Run the pilot",
-      "Start with five observed reader sessions, then offer a three-month paid test to 50 readers once writers have agreed to the terms.",
+      "Start with five observed reader sessions. A paid three-month cohort of up to 50 readers depends on written publisher terms and a working, permitted checkout.",
     ) +
     "<section><h3>Reader test</h3><ol><li>Choose three writers without help. Ask what the $15 buys and who gets paid.</li><li>Read two pieces. Swap one writer for next month, then find out when the change takes effect.</li><li>Check both months in Writer payments. Ask if the reader would actually buy this bundle.</li></ol>" +
     '<p>Would you buy the lineup you chose for $15 a month?</p><div class="controls">' +
@@ -404,7 +404,12 @@ function notes() {
     button("Download session record", "session") +
     button("Start a new session", "reset", "linkbtn") +
     "</div></section>" +
-    "<section><h3>First paid cohort</h3><p>Ask six publishers to opt in one paid tier and nominate a piece for the Friday list. Confirm access duration, what the tier includes, the $4 share, and refund terms. The operator grants access on each publisher’s system after a verified invoice and removes only bundle access at expiry. Keep existing direct subscriptions separate.</p><p>Invite free or lapsed readers. After each month, compare renewals, swaps, two-writer readership and prior direct subscriptions. Ask each writer whether the net new income justifies another month.</p></section></div>"
+    '<section><h3>Writer FAQ</h3>' +
+    '<details><summary>What would I publish for the Desk?</summary><p>Keep your normal schedule. The Desk selects a piece you already published or an archive favorite, writes its own short introduction, credits you, and links to your original. A quiet week can stay quiet.</p></details>' +
+    '<details><summary>What would I have to do?</summary><p>Once, confirm your publication, the existing tier and benefits, permissions, and proposed payment terms. The Desk handles selection, the Friday email, reader support, and reconciliation. No weekly submissions, approvals, promotions, or subscriber spreadsheet.</p></details>' +
+    '<details><summary>How would the money work?</summary><p>The proposed single-bill pilot is $15 for three publications, with $4 per selected publication per settled reader-month. The remaining $3 covers the Desk and fees. The prototype simulates payments. A purchase through a writer’s own checkout uses that publication’s price, benefits and payout terms.</p></details>' +
+    '<details><summary>What about Substack and existing subscribers?</summary><p>Discovery links can go to your original posts and native checkout. Selling cross-publication paid access through one bill requires a permitted arrangement and tested access. Direct subscribers keep their existing plans. We only enroll eligible, consenting readers.</p></details>' +
+    '<details><summary>Can I exclude a post or leave?</summary><p>Yes. Set standing exclusions up front or ask the Desk to remove a selection. The Desk links to your publication; paywalled text, data files and guest work stay at the source. On withdrawal, the Desk stops new sales and arranges remaining access, substitutions or refunds for affected readers.</p></details></section></div>'
   );
 }
 function render() {
